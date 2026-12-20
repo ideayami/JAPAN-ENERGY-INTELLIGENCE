@@ -6,13 +6,29 @@ if (!app) throw new Error('#app が見つかりません');
 const PREFECTURES = ['北海道','青森県','岩手県','宮城県','秋田県','山形県','福島県','茨城県','栃木県','群馬県','埼玉県','千葉県','東京都','神奈川県','新潟県','富山県','石川県','福井県','山梨県','長野県','岐阜県','静岡県','愛知県','三重県','滋賀県','京都府','大阪府','兵庫県','奈良県','和歌山県','鳥取県','島根県','岡山県','広島県','山口県','徳島県','香川県','愛媛県','高知県','福岡県','佐賀県','長崎県','熊本県','大分県','宮崎県','鹿児島県','沖縄県'];
 const TYPES = ['太陽光発電','風力発電','水力発電','地熱発電','バイオマス発電','石炭火力発電','ガス火力発電','石油火力発電','火力発電','原子力発電','廃棄物発電','蓄電池設備','種別未確認'];
 
+const TYPE_INFO: Record<string, { overview: string; confirmed: string; source: string; url: string }> = {
+  '太陽光発電': { overview: '太陽の光エネルギーを太陽電池（半導体素子）で電気に変換する発電方法。', confirmed: '2024年度末の国内導入量は7,985万kW。天候や日照で出力が変動し、出力制御が行われる地域もある。FIT・FIP制度の対象5種の一つ。', source: '資源エネルギー庁「エネルギー動向（2026年版）」第1章第3節', url: 'https://www.enecho.meti.go.jp/about/energytrends/2026/html/s-1-3.html' },
+  '風力発電': { overview: '風の力で風車を回し、その回転運動を発電機に伝えて電気を起こす発電方法。陸上と洋上がある。', confirmed: '2025年末の累計導入量は643万kW。FIT認定量（未稼働含む）は2025年度末で1,849万kW。FIT・FIP制度の対象5種の一つ。', source: '資源エネルギー庁「エネルギー動向（2026年版）」第1章第3節', url: 'https://www.enecho.meti.go.jp/about/energytrends/2026/html/s-1-3.html' },
+  '水力発電': { overview: '高いところにある河川等の水を落とし、位置エネルギーで水車を回して発電する。流れ込み式・調整池式・貯水池式・揚水式がある。', confirmed: '2024年度末の設備容量（揚水含む）は5,007万kW、年間発電電力量は826億kWh。FIT・FIP制度の対象5種の一つだが、大規模水力の多くは制度対象外のため下の導入容量は制度対象分のみ。', source: '資源エネルギー庁「エネルギー動向（2026年版）」第1章第3節', url: 'https://www.enecho.meti.go.jp/about/energytrends/2026/html/s-1-3.html' },
+  '地熱発電': { overview: '地下の地熱貯留層から熱水・蒸気を取り出し、タービンを回して発電する方式。', confirmed: 'CO2排出量がほぼゼロで長期間安定的な発電が可能なベースロード電源とされ、日本は世界第3位の地熱資源量を有する。開発には10年超のリードタイム等の課題がある。FIT・FIP制度の対象5種の一つ。', source: '資源エネルギー庁「エネルギー動向（2026年版）」第1章第3節', url: 'https://www.enecho.meti.go.jp/about/energytrends/2026/html/s-1-3.html' },
+  'バイオマス発電': { overview: '化石エネルギーを除く動植物由来の有機物（バイオマス）をエネルギー源として発電する。廃棄物系と未利用系に大別される。', confirmed: '2024年度末のFIT制度による導入設備容量は746万kW（RPS移行分含む）。原料の長期的・安定的な確保が共通の課題。FIT・FIP制度の対象5種の一つ。', source: '資源エネルギー庁「エネルギー動向（2026年版）」第1章第3節', url: 'https://www.enecho.meti.go.jp/about/energytrends/2026/html/s-1-3.html' },
+  '石炭火力発電': { overview: '石炭を燃焼させて蒸気を作り、タービンを回して発電する火力発電。日本は石炭供給のほぼ全量を輸入に依存している。', confirmed: '2024年度の電気業における石炭消費は約1.1億トンで用途別最大。第7次エネルギー基本計画では、安定供給に必要な火力容量を維持しつつ非効率な石炭火力を中心に発電量を減らす方針。FIT・FIP制度の対象5種（太陽光・風力・水力・地熱・バイオマス）に含まれないため制度対象外。', source: '資源エネルギー庁「エネルギー動向（2026年版）」第1章第3節／FIT・FIP制度の概要', url: 'https://www.enecho.meti.go.jp/about/energytrends/2026/html/s-1-3.html' },
+  'ガス火力発電': { overview: '天然ガス（主にLNG）を燃料とする火力発電。天然ガスは化石エネルギーの中で燃焼時のCO2排出量が最も少ない。', confirmed: '2024年度の天然ガス消費の54.8%が電力用。輸入分は全量LNGで、輸入割合は98.0%。FIT・FIP制度の対象5種に含まれないため制度対象外。', source: '資源エネルギー庁「エネルギー動向（2026年版）」第1章第3節／FIT・FIP制度の概要', url: 'https://www.enecho.meti.go.jp/about/energytrends/2026/html/s-1-3.html' },
+  '石油火力発電': { overview: '重油等の石油製品を燃料とする火力発電。日本の原油自給率は長らく0.5%未満で、2024年度の原油輸入の中東依存度は95.9%。', confirmed: '石油供給量は石油代替政策・省エネ等で減少傾向。FIT・FIP制度の対象5種に含まれないため制度対象外。', source: '資源エネルギー庁「エネルギー動向（2026年版）」第1章第3節／FIT・FIP制度の概要', url: 'https://www.enecho.meti.go.jp/about/energytrends/2026/html/s-1-3.html' },
+  '火力発電': { overview: '石炭・天然ガス・石油等の燃料を燃やして発電する方式の総称。出典データで燃料種別まで登録されていない施設をこの区分にまとめている。', confirmed: '2023年度の電源構成で火力は68.6%。第7次エネルギー基本計画の2040年度見通しでは火力3〜4割程度で、安定供給に必要な容量を維持しつつ発電量を減らす方針。FIT・FIP制度の対象5種に含まれないため制度対象外。', source: '資源エネルギー庁「第7次エネルギー基本計画」解説（エネこれ）', url: 'https://www.enecho.meti.go.jp/about/special/johoteikyo/energykihonkeikaku2025_02.html' },
+  '原子力発電': { overview: 'ウラン燃料の核分裂で得た熱で蒸気を作り発電する。日本で主として採用されているのは軽水炉（BWR・PWR）。', confirmed: '2024年度の発電電力量シェアは9.4%、設備利用率は32.3%。第7次エネルギー基本計画では再エネとともに最大限活用し、2040年度の電源構成で2割程度の見通し。FIT・FIP制度の対象5種に含まれないため制度対象外。', source: '資源エネルギー庁「エネルギー動向（2026年版）」第1章第3節', url: 'https://www.enecho.meti.go.jp/about/energytrends/2026/html/s-1-3.html' },
+  '廃棄物発電': { overview: 'ごみ焼却施設で廃棄物の焼却熱から廃熱ボイラで蒸気を作り、蒸気タービンで発電する余熱利用の一形態。', confirmed: '令和6年度末のごみ焼却施設991施設のうち発電設備を有するのは415施設（41.9%）、総発電能力2,289MW、総発電電力量10,448GWh。資源エネルギー庁A表の5区分（太陽光・風力・水力・地熱・バイオマス）に廃棄物発電単独の区分はないため、下の導入容量には含めていない。', source: '環境省「一般廃棄物処理事業実態調査の結果（令和6年度）」', url: 'https://www.env.go.jp/content/000387426.pdf' },
+  '蓄電池設備': { overview: '電気を蓄えて必要なときに放電する設備で、発電設備ではない。再エネの出力変動対応や需給調整に使われる。', confirmed: '系統用・再エネ併設蓄電池の足下の導入量は64万kW（2025年12月末時点の連系済み量、再エネ併設分は含まない）。発電ではないためFIT・FIP導入容量の対象外。', source: '経済産業省「分散型エネルギーリソースに関する施策の方向性及び具体策」', url: 'https://www.meti.go.jp/shingikai/enecho/denryoku_gas/jisedai_kiban/distributed_energy_wg/pdf/003_02_00.pdf' },
+  '種別未確認': { overview: '出典データ（OpenStreetMap・Wikidata）に発電種別の登録がない施設の区分。', confirmed: '施設名だけから種別を推測すると誤分類になるため、種別を特定できていない。個別施設の公式情報で確認できたものから順に正しい種別へ移す。', source: 'OpenStreetMap（ODbL）／Wikidata（CC0）取得データ', url: 'https://www.openstreetmap.org/' },
+};
+
 const SOURCES = [
   { name: '再生可能エネルギー事業計画認定情報 情報公表用ウェブサイト（資源エネルギー庁）', url: 'https://www.fit-portal.go.jp/PublicInfoSummary', note: '都道府県別認定・導入量 A表（2026年6月末時点）から、FIT・FIP対象の再エネ導入容量・導入件数（新規認定分＋移行認定分）を当サイトで合算して表示', license: '数値データは出典明記で利用可（政府標準利用規約第2.0版の考え方に準拠）。編集・加工した旨を明記', period: '2026年6月末時点（2026年11月19日公表）', retrieved: '2026年12月20日取得' },
-  { name: 'OpenStreetMap（発電施設データ）', url: 'https://www.openstreetmap.org/', note: '日本国内で名称が登録された発電施設（power=plant）1,255件。名称・種別（plant:source）・事業者・出力・開始年を表示。都道府県は座標から判定（Natural Earth都道府県境界、パブリックドメイン）', license: '© OpenStreetMap contributors、ODbL（Open Database License）で出典表示のうえ利用', period: '取得時点の登録内容（稼働状況は未確認）', retrieved: '2026年12月20日取得' },
-  { name: 'Wikidata（発電所データ）', url: 'https://www.wikidata.org/', note: '日本国内の発電所587件。名称・種別・事業者・設備容量・設立年を表示し、OpenStreetMapと重複する193件は統合', license: 'CC0（パブリックドメイン）', period: '取得時点の登録内容（稼働状況は未確認）', retrieved: '2026年12月20日取得' },
-  { name: '資源エネルギー庁', url: 'https://www.enecho.meti.go.jp/', note: 'エネルギー政策・統計（公式リンク）', license: '公式ページで確認', period: '—', retrieved: 'リンクのみ' },
-  { name: '電力広域的運営推進機関（OCCTO）', url: 'https://www.occto.or.jp/', note: '電力需給情報（公式リンク。利用条件未確認のため自動取得はしていません）', license: '未確認のためリンクのみ', period: '—', retrieved: 'リンクのみ' },
-  { name: 'e-Stat', url: 'https://www.e-stat.go.jp/', note: '公的統計（公式リンク）', license: '公式ページで確認', period: '—', retrieved: 'リンクのみ' },
+  { name: 'OpenStreetMap（発電施設データ）', url: 'https://www.openstreetmap.org/', note: '日本国内で名称が登録された発電施設（power=plant）1,255件。名称・種別（plant:source）・事業者・出力・開始年を表示。都道府県は座標から判定（Natural Earth都道府県境界、パブリックドメイン）', license: '© OpenStreetMap contributors、ODbL（Open Database License）で出典表示のうえ利用', period: '取得時点の登録内容（稼働状況の項目なし）', retrieved: '2026年12月20日取得' },
+  { name: 'Wikidata（発電所データ）', url: 'https://www.wikidata.org/', note: '日本国内の発電所587件。名称・種別・事業者・設備容量・設立年を表示し、OpenStreetMapと重複する193件は統合', license: 'CC0（パブリックドメイン）', period: '取得時点の登録内容（稼働状況の項目なし）', retrieved: '2026年12月20日取得' },
+  { name: '資源エネルギー庁', url: 'https://www.enecho.meti.go.jp/', note: 'エネルギー政策・統計（公式リンク）', license: '経済産業省ウェブサイト利用規約：特記がない限り公共データ利用規約（PDL1.0）準拠、出典記載で利用可（2026年12月20日確認）', period: '—', retrieved: 'リンクのみ' },
+  { name: '電力広域的運営推進機関（OCCTO）', url: 'https://www.occto.or.jp/', note: '電力需給情報（公式リンク。広域機関システム利用規約を確認したところ、著作物の二次利用はシステム利用目的の範囲内に限られ、一般公開データとしての再配布許諾は確認できなかったため自動取得はしていません）', license: '二次利用は利用目的の範囲内のみ（広域機関システム利用規約、2026年12月20日確認）。リンクのみ', period: '—', retrieved: 'リンクのみ' },
+  { name: 'e-Stat', url: 'https://www.e-stat.go.jp/', note: '公的統計（公式リンク）', license: '政府標準利用規約（第2.0版）準拠。出典記載で複製・翻案・商用利用可（2026年12月20日確認）', period: '—', retrieved: 'リンクのみ' },
 ];
 
 interface Facility { n: string; p: string; t: string; o: string; mw: number | null; y: string; s: string; u: string }
@@ -61,7 +77,7 @@ app.innerHTML = `
   <main id="page-root" class="site-main"></main>
   <footer class="site-footer">
     <p>JAPAN ENERGY INTELLIGENCE — 全国エネルギー情報・需給・再生可能エネルギー分析ネットワーク</p>
-    <p>開発・運用は完全無料です。実測値・推計値・予測値を区別し、出典・対象期間を明示します。未確認の項目は「未確認」と表示し、数値を推測で補いません。</p>
+    <p>開発・運用は完全無料です。実測値・推計値・予測値を区別し、出典・対象期間を明示します。出典データにない項目は「未登録」と表示し、数値を推測で補いません。</p>
     <p>発電施設データ：© OpenStreetMap contributors（ODbL）／Wikidata（CC0）。都道府県別導入量：資源エネルギー庁 情報公表用ウェブサイト A表（2026年6月末時点）を加工して作成。</p>
   </footer>`;
 const rootElement = app.querySelector<HTMLElement>('#page-root');
@@ -69,7 +85,7 @@ if (!rootElement) throw new Error('#page-root が見つかりません');
 const root: HTMLElement = rootElement;
 
 function notice(): HTMLElement {
-  return el('p', 'lead', '公開データ・公式発表・利用許諾済みデータを中心に扱います。発電量や電力需給を保証する情報として扱わず、施設の詳細位置（座標）は表示しません。稼働状況は未確認です。');
+  return el('p', 'lead', '公開データ・公式発表・利用許諾済みデータを中心に扱います。発電量や電力需給を保証する情報として扱わず、施設の詳細位置（座標）は表示しません。出典データに稼働状況の項目がないため、稼働中かどうかは表示しません。');
 }
 function loading(page: HTMLElement): void {
   page.append(el('p', '', '実データを読み込んでいます…'));
@@ -156,7 +172,7 @@ async function renderSearch(params: URLSearchParams): Promise<void> {
     const prefSel = el('select', 'input');
     prefSel.setAttribute('aria-label', '都道府県で絞り込み');
     for (const p of ['すべての都道府県', ...PREFECTURES, '未確認']) {
-      const opt = el('option', '', p); opt.value = p; prefSel.append(opt);
+      const opt = el('option', '', p === '未確認' ? '都道府県判定不可（座標から判定できなかった施設）' : p); opt.value = p; prefSel.append(opt);
     }
     const initialPref = params.get('pref');
     if (initialPref && [...PREFECTURES, '未確認'].includes(initialPref)) prefSel.value = initialPref;
@@ -185,16 +201,16 @@ async function renderSearch(params: URLSearchParams): Promise<void> {
         (typeSel.value === 'すべての種別' || f.t.includes(typeSel.value)));
       if (sortSel.value === 'mw') rows = [...rows].sort((a, b) => (b.mw ?? -1) - (a.mw ?? -1));
       if (sortSel.value === 'year') rows = [...rows].sort((a, b) => (b.y || '0').localeCompare(a.y || '0'));
-      summary.textContent = `該当 ${fmt(rows.length)}件（全${fmt(data.facilities.length)}件中）／${fmt(Math.min(shown, rows.length))}件を表示中。設備容量・事業者・開始年が未登録の施設は「未確認」と表示します。`;
+      summary.textContent = `該当 ${fmt(rows.length)}件（全${fmt(data.facilities.length)}件中）／${fmt(Math.min(shown, rows.length))}件を表示中。設備容量・事業者・開始年が出典データに登録されていない施設は「未登録」と表示します。`;
       list.replaceChildren();
       for (const f of rows.slice(0, shown)) {
         const card = el('article', 'card');
         const link = el('a', 'button secondary', '出典ページを開く');
         link.href = f.u; link.target = '_blank'; link.rel = 'noopener noreferrer';
         card.append(el('h3', '', f.n),
-          el('p', '', `${f.p}／${f.t}`),
-          el('p', 'meta', `事業者：${f.o || '未確認'}／設備容量：${f.mw !== null ? `${fmt(f.mw)} MW` : '未確認'}／開始年：${f.y || '未確認'}`),
-          el('p', 'meta', `出典：${f.s}（2026年12月20日取得、稼働状況は未確認）`), link);
+          el('p', '', `${f.p === '未確認' ? '都道府県判定不可' : f.p}／${f.t}`),
+          el('p', 'meta', `事業者：${f.o || '未登録（出典データに記載なし）'}／設備容量：${f.mw !== null ? `${fmt(f.mw)} MW` : '未登録'}／開始年：${f.y || '未登録'}`),
+          el('p', 'meta', `出典：${f.s}（2026年12月20日取得。出典データに稼働状況の項目がないため稼働中かどうかは表示しません）`), link);
         list.append(card);
       }
       if (!rows.length) list.append(el('p', '', '該当する発電施設がありません。条件を変えてお試しください。'));
@@ -289,11 +305,18 @@ async function renderTypes(): Promise<void> {
     for (const type of TYPES) {
       const count = data.facilities.filter((f) => f.t.includes(type)).length;
       const card = el('article', 'card');
+      const info = TYPE_INFO[type];
+      const link = el('a', 'button secondary', '出典ページを開く');
+      if (info) { link.href = info.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; }
       card.append(el('h3', '', type),
+        el('p', '', info?.overview ?? ''),
+        el('p', '', `確認した内容：${info?.confirmed ?? ''}`),
         el('p', '', `登録発電施設：${fmt(count)}件（OpenStreetMap・Wikidata、名称あり）`),
         el('p', 'meta', fitByType[type] !== undefined
-          ? `FIT・FIP導入容量 全国：${manKw(fitByType[type])}（2026年6月末時点）`
-          : 'FIT・FIP導入容量：対象外または未取得（公式情報で確認）'));
+          ? `FIT・FIP導入容量 全国：${manKw(fitByType[type])}（2026年6月末時点、資源エネルギー庁A表）`
+          : 'FIT・FIP導入容量：この種別は制度対象外のため集計対象に含まれません（理由は上の確認内容のとおり）'),
+        el('p', 'meta', `出典：${info?.source ?? ''}／確認日：2026年12月20日／確認状態：公式情報で確認`),
+        link);
       grid.append(card);
     }
     page.replaceChildren(el('h1', '', 'エネルギー種別一覧'), notice(), grid,
@@ -348,7 +371,7 @@ function renderBookmarks(): void {
 function renderSources(): void {
   const page = el('section', '');
   page.append(el('h1', '', 'データソース・更新状況'), notice(),
-    el('p', '', '利用条件が確認できた公開データのみを取り込んでいます。利用条件が未確認の情報源（OCCTO等）は自動取得せず、公式ページへのリンクに留めています。未取得・未確認の項目はそのまま表示し、数値を推測で補いません。'),
+    el('p', '', '利用条件が確認できた公開データのみを取り込んでいます。再配布の許諾が確認できなかった情報源（OCCTO）は自動取得せず、公式ページへのリンクに留めています。出典データにない項目は「未登録」と表示し、数値を推測で補いません。'),
     sourceCards());
   root.replaceChildren(page);
 }
@@ -358,7 +381,7 @@ function renderAbout(): void {
   page.append(el('h1', '', '運用方針'),
     el('p', 'lead', '開発・運用は完全無料です。有料API・従量課金・自動アップグレード・自動チャージ・クレジットカード登録が必要な構成は採用しません。無料枠を超えた場合は処理を停止・制限します。'),
     el('p', '', 'AIは情報整理・分析・解説の補助に限定します。電力需給の逼迫をAIだけで判断せず、設備の安全性や導入効果、電力料金や投資収益を保証・確定的に予測しません。'),
-    el('p', '', '停電・災害情報は公式発表を優先します。重要インフラの機微情報（施設の詳細座標など）は表示しません。実測値・推計値・予測値を区別し、未確認の項目は「未確認」と明示します。'));
+    el('p', '', '停電・災害情報は公式発表を優先します。重要インフラの機微情報（施設の詳細座標など）は表示しません。実測値・推計値・予測値を区別し、出典データにない項目は「未登録」と明示します。'));
   root.replaceChildren(page);
 }
 
