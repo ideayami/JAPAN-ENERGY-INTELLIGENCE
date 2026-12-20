@@ -31,3 +31,11 @@ test('実データが組み込まれている', () => {
 test('公開サイトにGit情報がない', () => {
   assert.doesNotMatch(main, /github/i);
 });
+const stats = JSON.parse(readFileSync(new URL('../public/data/stats.json', import.meta.url), 'utf8'));
+test('公式統計データが組み込まれている', () => {
+  assert.equal(stats.indicators.length, 27);
+  assert.ok(stats.records.length >= 12000, `records=${stats.records.length}`);
+  assert.equal(stats.meta.recordCount, stats.records.length);
+  assert.match(main, /統計ダッシュボード/);
+  assert.match(main, /PDL1\.0/);
+});
