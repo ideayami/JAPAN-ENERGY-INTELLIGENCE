@@ -2,13 +2,31 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
-test('実測と未取得の表示がある', () => {
+const parts = [1, 2, 3].map((i) => JSON.parse(readFileSync(new URL(`../public/data/energy-${i}.json`, import.meta.url), 'utf8')));
+const data = { facilities: parts.flatMap((p) => p.facilities), prefectureStats: parts[0].prefectureStats };
+test('実測と未確認の表示がある', () => {
   assert.match(main, /実測値/);
-  assert.match(main, /未取得/);
+  assert.match(main, /未確認/);
 });
 test('公的情報源リンクがある', () => {
   assert.match(main, /enecho\.meti\.go\.jp/);
   assert.match(main, /occto\.or\.jp/);
+  assert.match(main, /fit-portal\.go\.jp/);
+});
+test('出典と利用条件の表示がある', () => {
+  assert.match(main, /OpenStreetMap contributors/);
+  assert.match(main, /ODbL/);
+  assert.match(main, /CC0/);
+  assert.match(main, /2026年6月末時点/);
+});
+test('実データが組み込まれている', () => {
+  assert.ok(data.facilities.length >= 1000, `facilities=${data.facilities.length}`);
+  assert.equal(data.prefectureStats.length, 47);
+  const totalKw = data.prefectureStats.reduce((a, r) => a + r.totalKw, 0);
+  assert.ok(totalKw > 90000000 && totalKw < 100000000, `totalKw=${totalKw}`);
+  for (const f of data.facilities.slice(0, 50)) {
+    assert.ok(f.n && f.p && f.t && f.u.startsWith('https://'));
+  }
 });
 test('公開サイトにGit情報がない', () => {
   assert.doesNotMatch(main, /github/i);
