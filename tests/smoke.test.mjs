@@ -56,3 +56,14 @@ test('地域エネルギー分析と国・地域コード表示がある', () =>
   assert.match(main, /2026年12月21日再取得/);
   assert.equal(stats.meta.retrieved, '2026-12-21');
 });
+
+test('直近10年実績推移・統計CSV・ブックマーク追加・ディーゼル発電がある', () => {
+  assert.match(main, /直近\$\{rows\.length\}年の実績推移/);
+  assert.match(main, /差し引きで需給の過不足を判断しないでください/);
+  assert.match(main, /表示中の指標をCSV保存/);
+  assert.match(main, /japan-energy-official-stats\.csv/);
+  assert.match(main, /ブックマークに追加/);
+  assert.match(main, /ディーゼル発電/);
+  assert.match(main, /離島における再エネ自給率向上ガイド/);
+  assert.match(main, /f\.t === 'biofuel'/);
+});
