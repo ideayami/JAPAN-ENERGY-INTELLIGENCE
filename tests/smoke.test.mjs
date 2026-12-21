@@ -48,3 +48,11 @@ test('需給ダッシュボードとCSV・前年比がある', () => {
   assert.match(main, /設備容量が未登録のみ/);
   assert.doesNotMatch(main, /需給逼迫を判断します/);
 });
+test('地域エネルギー分析と国・地域コード表示がある', () => {
+  assert.match(main, /地域エネルギー分析/);
+  assert.match(main, /renderAnalysis/);
+  assert.match(main, /構成比/);
+  assert.match(main, /国・地域コード392/);
+  assert.match(main, /2026年12月21日再取得/);
+  assert.equal(stats.meta.retrieved, '2026-12-21');
+});

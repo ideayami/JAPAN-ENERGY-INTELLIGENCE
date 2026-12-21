@@ -28,7 +28,7 @@ const SOURCES = [
   { name: 'Wikidata（発電所データ）', url: 'https://www.wikidata.org/', note: '日本国内の発電所587件。名称・種別・事業者・設備容量・設立年を表示し、OpenStreetMapと重複する193件は統合', license: 'CC0（パブリックドメイン）', period: '取得時点の登録内容（稼働状況の項目なし）', retrieved: '2026年12月20日取得' },
   { name: '資源エネルギー庁', url: 'https://www.enecho.meti.go.jp/', note: 'エネルギー政策・統計（公式リンク）', license: '経済産業省ウェブサイト利用規約：特記がない限り公共データ利用規約（PDL1.0）準拠、出典記載で利用可（2026年12月20日確認）', period: '—', retrieved: 'リンクのみ' },
   { name: '電力広域的運営推進機関（OCCTO）', url: 'https://www.occto.or.jp/', note: '電力需給情報（公式リンク。広域機関システム利用規約を確認したところ、著作物の二次利用はシステム利用目的の範囲内に限られ、一般公開データとしての再配布許諾は確認できなかったため自動取得はしていません）', license: '二次利用は利用目的の範囲内のみ（広域機関システム利用規約、2026年12月20日確認）。リンクのみ', period: '—', retrieved: 'リンクのみ' },
-  { name: '統計ダッシュボード（総務省統計局・e-Stat）', url: 'https://dashboard.e-stat.go.jp/', note: '電気・ガス・エネルギー需給の公式統計27指標・12,384件（発電電力量、電力需要量、最終エネルギー消費量、都市ガス販売量、一次エネルギー生産量など。全国・都道府県別、1975〜2024年）。公表済み実績値のみで、推計・予測は含みません。速報値には「速報値」と表示します', license: '公共データ利用規約（PDL1.0）準拠。出典記載で利用可（2026年12月20日確認）', period: '1975〜2024年（指標により異なる）', retrieved: '2026年12月20日取得' },
+  { name: '統計ダッシュボード（総務省統計局・e-Stat）', url: 'https://dashboard.e-stat.go.jp/', note: '電気・ガス・エネルギー需給の公式統計27指標・12,384件（発電電力量、電力需要量、最終エネルギー消費量、都市ガス販売量、一次エネルギー生産量など。全国・都道府県別、1975〜2024年）。公表済み実績値のみで、推計・予測は含みません。速報値には「速報値」と表示します', license: '公共データ利用規約（PDL1.0）準拠。出典記載で利用可（2026年12月20日確認）', period: '1975〜2024年（指標により異なる）', retrieved: '2026年12月21日再取得（値の変更なし）' },
   { name: 'e-Stat', url: 'https://www.e-stat.go.jp/', note: '公的統計（公式リンク）', license: '政府標準利用規約（第2.0版）準拠。出典記載で複製・翻案・商用利用可（2026年12月20日確認）', period: '—', retrieved: 'リンクのみ' },
 ];
 
@@ -70,6 +70,7 @@ app.innerHTML = `
         <a href="#/regions">都道府県別再エネ導入量</a>
         <a href="#/types">エネルギー種別</a>
         <a href="#/dashboard">需給ダッシュボード</a>
+        <a href="#/analysis">地域エネルギー分析</a>
         <a href="#/stats">公式統計データ</a>
         <a href="#/bookmarks">ブックマーク</a>
         <a href="#/sources">データソース</a>
@@ -155,6 +156,7 @@ async function renderHome(): Promise<void> {
       ['都道府県別再エネ導入量', '資源エネルギー庁A表（2026年6月末時点）の47都道府県表', '#/regions'],
       ['エネルギー種別一覧', '種別ごとの施設件数と全国導入容量', '#/types'],
       ['需給ダッシュボード', '発電電力量・電力需要の最新実績と前年比、電源別構成、都道府県別導入量上位を一覧', '#/dashboard'],
+      ['地域エネルギー分析', '都道府県ごとの再エネ構成比・全国比・登録施設数を比較し、出典付きCSVで保存', '#/analysis'],
       ['公式統計データ', '発電電力量・電力需要・最終エネルギー消費など27指標12,384件を検索', '#/stats'],
       ['ブックマーク', '気になる設備・制度を保存（このブラウザ内）', '#/bookmarks'],
       ['データソース', '出典・取得日・対象期間・利用条件', '#/sources'],
@@ -379,7 +381,9 @@ async function loadStats(): Promise<StatsData> {
   statsCache = await res.json() as StatsData;
   return statsCache;
 }
-const regionName = (code: string) => code === '00000' ? '全国' : (PREFECTURES[Number(code.slice(0, 2)) - 1] ?? code);
+const regionName = (code: string) => code === '00000' ? '全国'
+  : /^\d{5}$/.test(code) ? (PREFECTURES[Number(code.slice(0, 2)) - 1] ?? code)
+  : code === '392' ? '日本（国・地域コード392）' : `国・地域（コード${code}）`;
 
 async function renderStats(): Promise<void> {
   const page = el('section', '');
@@ -436,7 +440,7 @@ async function renderStats(): Promise<void> {
     page.replaceChildren(el('h1', '', '公式統計データ（電気・ガス・エネルギー需給）'), notice(),
       el('p', '', `総務省統計局「統計ダッシュボード」の電気・ガス・エネルギー需給カテゴリ全${data.meta.indicatorCount}指標・${fmt(data.meta.recordCount)}件です。発電電力量（電源別）、電力需要量、最終エネルギー消費量、都市ガス販売量、一次エネルギー生産量などを全国・都道府県別に掲載しています。`),
       filters, summary, wrap,
-      el('p', 'meta', '出典：総務省統計局 統計ダッシュボード（e-Stat）、2026年12月20日取得。利用条件：公共データ利用規約（PDL1.0）準拠、出典記載で利用可。公表済み実績値のみを掲載し、推計値・予測値は含みません。速報値は改定される場合があります。'));
+      el('p', 'meta', '出典：総務省統計局 統計ダッシュボード（e-Stat）、2026年12月21日再取得（前回取得時から値の変更なし）。利用条件：公共データ利用規約（PDL1.0）準拠、出典記載で利用可。公表済み実績値のみを掲載し、推計値・予測値は含みません。速報値は改定される場合があります。'));
     root.replaceChildren(page);
   } catch (err) { loadError(page, err); }
 }
@@ -497,7 +501,66 @@ async function renderDashboard(): Promise<void> {
     page.replaceChildren(el('h1', '', '需給ダッシュボード（公式統計の最新実績）'), notice(),
       el('p', '', '公表済みの公式統計実績値だけを表示します。指標ごとに最新年・単位・出典統計が異なるため、カード同士をそのまま比較・合算しないでください。将来の需給逼迫の判断や発電量の保証には使えません。'),
       grid, mixCard, topCard,
-      el('p', 'meta', '出典：総務省統計局 統計ダッシュボード（e-Stat、2026年12月20日取得、公共データ利用規約PDL1.0準拠）および資源エネルギー庁 情報公表用ウェブサイトA表（2026年6月末時点）を加工。前年比・割合は当サイトで実績値から計算した参考値です。'));
+      el('p', 'meta', '出典：総務省統計局 統計ダッシュボード（e-Stat、2026年12月21日再取得、公共データ利用規約PDL1.0準拠）および資源エネルギー庁 情報公表用ウェブサイトA表（2026年6月末時点）を加工。前年比・割合は当サイトで実績値から計算した参考値です。'));
+    root.replaceChildren(page);
+  } catch (err) { loadError(page, err); }
+}
+
+async function renderAnalysis(): Promise<void> {
+  const page = el('section', '');
+  page.append(el('h1', '', '地域エネルギー分析（再エネ構成比・全国比）'), notice());
+  loading(page);
+  try {
+    const data = await loadData();
+    const nationalKw = data.prefectureStats.reduce((a, r) => a + r.totalKw, 0);
+    const facilityCount = new Map<string, number>();
+    for (const f of data.facilities) facilityCount.set(f.p, (facilityCount.get(f.p) ?? 0) + 1);
+    const sources: Array<[keyof PrefStat, string]> = [['solarKw', '太陽光'], ['windKw', '風力'], ['hydroKw', '水力'], ['geoKw', '地熱'], ['biomassKw', 'バイオマス']];
+    const prefSel = el('select', 'input');
+    prefSel.setAttribute('aria-label', '都道府県を選択');
+    for (const r of [...data.prefectureStats].sort((a, b) => b.totalKw - a.totalKw)) {
+      const opt = el('option', '', r.pref); opt.value = r.pref; prefSel.append(opt);
+    }
+    const csvBtn = el('button', 'button secondary', '47都道府県の構成比をCSV保存（出典付き）'); csvBtn.type = 'button';
+    csvBtn.addEventListener('click', () => {
+      downloadCsv('japan-energy-prefecture-composition.csv',
+        ['都道府県', '合計(kW)', '全国比(%)', '太陽光構成比(%)', '風力構成比(%)', '水力構成比(%)', '地熱構成比(%)', 'バイオマス構成比(%)', '導入件数', '登録発電施設数', '出典', '対象期間', '取得日'],
+        data.prefectureStats.map((r) => [r.pref, String(r.totalKw), (r.totalKw / nationalKw * 100).toFixed(2),
+          ...sources.map(([k]) => r.totalKw ? ((r[k] as number) / r.totalKw * 100).toFixed(2) : 'データなし'),
+          String(r.count), String(facilityCount.get(r.pref) ?? 0),
+          '資源エネルギー庁 情報公表用ウェブサイト A表を加工／施設数はOpenStreetMap・Wikidata', '2026年6月末時点', '2026年12月20日']));
+    });
+    const filters = el('div', 'row filters');
+    filters.append(prefSel, csvBtn);
+    const detail = el('div', '');
+    const draw = () => {
+      const r = data.prefectureStats.find((x) => x.pref === prefSel.value);
+      if (!r) return;
+      const rank = [...data.prefectureStats].sort((a, b) => b.totalKw - a.totalKw).findIndex((x) => x.pref === r.pref) + 1;
+      const card = el('article', 'card');
+      card.append(el('h3', '', `${r.pref}の再エネ導入構成（FIT・FIP対象、2026年6月末時点）`),
+        el('p', '', `合計 ${manKw(r.totalKw)}（全国比${(r.totalKw / nationalKw * 100).toFixed(2)}%、47都道府県中${rank}位）／導入件数 ${fmt(r.count)}件／登録発電施設 ${fmt(facilityCount.get(r.pref) ?? 0)}件（名称登録のある施設のみ）`));
+      for (const [k, label] of sources) {
+        const kw = r[k] as number;
+        const pct = r.totalKw ? kw / r.totalKw * 100 : 0;
+        const row = el('div', 'bar-row');
+        const bar = el('div', 'bar'); bar.style.width = `${Math.max(pct, kw > 0 ? 1 : 0)}%`;
+        const track = el('div', 'bar-track'); track.append(bar);
+        row.append(el('span', 'bar-label', label), track,
+          el('span', 'bar-value', kw > 0 ? `${manKw(kw)}（構成比${pct.toFixed(1)}%）` : '導入量0（A表に計上なし）'));
+        card.append(row);
+      }
+      card.append(el('p', 'meta', '構成比・全国比・順位は公表実績値から当サイトで計算した参考値です。FIT・FIP対象外の設備（大規模水力の多く等）は含みません。登録発電施設数は名称が登録された施設の件数で、導入件数とは対象が異なります。'));
+      const link = el('a', 'button secondary', `${r.pref}の発電施設を検索`); link.href = `#/search?pref=${encodeURIComponent(r.pref)}`;
+      card.append(link);
+      detail.replaceChildren(card);
+    };
+    prefSel.addEventListener('input', draw);
+    draw();
+    page.replaceChildren(el('h1', '', '地域エネルギー分析（再エネ構成比・全国比）'), notice(),
+      el('p', '', '都道府県ごとのFIT・FIP再生可能エネルギー導入容量の構成比と全国比を比較できます。将来の導入見通しや需給の判断には使えません。'),
+      filters, detail,
+      el('p', 'meta', '出典：資源エネルギー庁「再生可能エネルギー事業計画認定情報 情報公表用ウェブサイト」A表（2026年6月末時点、2026年11月19日公表）を加工、2026年12月20日取得。登録発電施設数は© OpenStreetMap contributors（ODbL）・Wikidata（CC0）、2026年12月20日取得。'));
     root.replaceChildren(page);
   } catch (err) { loadError(page, err); }
 }
@@ -571,6 +634,7 @@ function route(): void {
   else if (path.startsWith('#/bookmarks')) renderBookmarks();
   else if (path.startsWith('#/regions')) void renderRegions();
   else if (path.startsWith('#/dashboard')) void renderDashboard();
+  else if (path.startsWith('#/analysis')) void renderAnalysis();
   else if (path.startsWith('#/stats')) void renderStats();
   else if (path.startsWith('#/sources')) renderSources();
   else if (path.startsWith('#/about')) renderAbout();
