@@ -39,3 +39,12 @@ test('公式統計データが組み込まれている', () => {
   assert.match(main, /統計ダッシュボード/);
   assert.match(main, /PDL1\.0/);
 });
+test('需給ダッシュボードとCSV・前年比がある', () => {
+  assert.match(main, /需給ダッシュボード/);
+  assert.match(main, /renderDashboard/);
+  assert.match(main, /downloadCsv/);
+  assert.match(main, /前年比/);
+  assert.match(main, /全国比/);
+  assert.match(main, /設備容量が未登録のみ/);
+  assert.doesNotMatch(main, /需給逼迫を判断します/);
+});

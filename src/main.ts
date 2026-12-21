@@ -69,6 +69,7 @@ app.innerHTML = `
         <a href="#/search">全国発電施設検索</a>
         <a href="#/regions">都道府県別再エネ導入量</a>
         <a href="#/types">エネルギー種別</a>
+        <a href="#/dashboard">需給ダッシュボード</a>
         <a href="#/stats">公式統計データ</a>
         <a href="#/bookmarks">ブックマーク</a>
         <a href="#/sources">データソース</a>
@@ -106,6 +107,13 @@ function loadBookmarks(): Bookmark[] {
   } catch { return []; }
 }
 
+function downloadCsv(filename: string, header: string[], rows: string[][]): void {
+  const esc = (v: string) => `"${v.replaceAll('"', '""')}"`;
+  const blob = new Blob(['\uFEFF' + [header, ...rows].map((r) => r.map(esc).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+  URL.revokeObjectURL(a.href);
+}
 function sourceCards(): HTMLElement {
   const grid = el('div', 'card-grid');
   for (const source of SOURCES) {
@@ -146,6 +154,7 @@ async function renderHome(): Promise<void> {
       ['全国発電施設検索', `実データ${fmt(data.facilities.length)}件を名称・都道府県・種別で検索`, '#/search'],
       ['都道府県別再エネ導入量', '資源エネルギー庁A表（2026年6月末時点）の47都道府県表', '#/regions'],
       ['エネルギー種別一覧', '種別ごとの施設件数と全国導入容量', '#/types'],
+      ['需給ダッシュボード', '発電電力量・電力需要の最新実績と前年比、電源別構成、都道府県別導入量上位を一覧', '#/dashboard'],
       ['公式統計データ', '発電電力量・電力需要・最終エネルギー消費など27指標12,384件を検索', '#/stats'],
       ['ブックマーク', '気になる設備・制度を保存（このブラウザ内）', '#/bookmarks'],
       ['データソース', '出典・取得日・対象期間・利用条件', '#/sources'],
@@ -185,13 +194,21 @@ async function renderSearch(params: URLSearchParams): Promise<void> {
     for (const t of ['すべての種別', ...TYPES]) {
       const opt = el('option', '', t); opt.value = t; typeSel.append(opt);
     }
+    const initialType = params.get('type');
+    if (initialType && TYPES.includes(initialType)) typeSel.value = initialType;
+    const capSel = el('select', 'input');
+    capSel.setAttribute('aria-label', '設備容量で絞り込み');
+    for (const [v, label] of [['', '設備容量：すべて'], ['1', '1 MW以上'], ['10', '10 MW以上'], ['100', '100 MW以上'], ['500', '500 MW以上'], ['1000', '1,000 MW以上'], ['unknown', '設備容量が未登録のみ']]) {
+      const opt = el('option', '', label); opt.value = v ?? ''; capSel.append(opt);
+    }
     const sortSel = el('select', 'input');
     sortSel.setAttribute('aria-label', '並び順');
     for (const [v, label] of [['name', '都道府県・名称順'], ['mw', '設備容量の大きい順'], ['year', '開始年の新しい順']]) {
       const opt = el('option', '', label); opt.value = v ?? ''; sortSel.append(opt);
     }
     const filters = el('div', 'row filters');
-    filters.append(keyword, prefSel, typeSel, sortSel);
+    const csvBtn = el('button', 'button secondary', '絞り込み結果をCSV保存（出典付き）'); csvBtn.type = 'button';
+    filters.append(keyword, prefSel, typeSel, capSel, sortSel, csvBtn);
     const summary = el('p', 'meta');
     const list = el('div', 'card-grid');
     const more = el('button', 'button secondary', 'もっと見る');
@@ -202,7 +219,8 @@ async function renderSearch(params: URLSearchParams): Promise<void> {
       let rows = data.facilities.filter((f) =>
         (!q || f.n.includes(q) || f.o.includes(q)) &&
         (prefSel.value === 'すべての都道府県' || f.p === prefSel.value) &&
-        (typeSel.value === 'すべての種別' || f.t.includes(typeSel.value)));
+        (typeSel.value === 'すべての種別' || f.t.includes(typeSel.value)) &&
+        (!capSel.value || (capSel.value === 'unknown' ? f.mw === null : f.mw !== null && f.mw >= Number(capSel.value))));
       if (sortSel.value === 'mw') rows = [...rows].sort((a, b) => (b.mw ?? -1) - (a.mw ?? -1));
       if (sortSel.value === 'year') rows = [...rows].sort((a, b) => (b.y || '0').localeCompare(a.y || '0'));
       summary.textContent = `該当 ${fmt(rows.length)}件（全${fmt(data.facilities.length)}件中）／${fmt(Math.min(shown, rows.length))}件を表示中。設備容量・事業者・開始年が出典データに登録されていない施設は「未登録」と表示します。`;
@@ -220,7 +238,18 @@ async function renderSearch(params: URLSearchParams): Promise<void> {
       if (!rows.length) list.append(el('p', '', '該当する発電施設がありません。条件を変えてお試しください。'));
       more.style.display = rows.length > shown ? '' : 'none';
     };
-    for (const ctrl of [keyword, prefSel, typeSel, sortSel]) {
+    csvBtn.addEventListener('click', () => {
+      const q = keyword.value.trim();
+      const rows = data.facilities.filter((f) =>
+        (!q || f.n.includes(q) || f.o.includes(q)) &&
+        (prefSel.value === 'すべての都道府県' || f.p === prefSel.value) &&
+        (typeSel.value === 'すべての種別' || f.t.includes(typeSel.value)) &&
+        (!capSel.value || (capSel.value === 'unknown' ? f.mw === null : f.mw !== null && f.mw >= Number(capSel.value))));
+      downloadCsv('japan-energy-facilities.csv',
+        ['施設名', '都道府県', '種別', '事業者', '設備容量(MW)', '開始年', '出典', '出典URL', '取得日'],
+        rows.map((f) => [f.n, f.p, f.t, f.o || '未登録', f.mw !== null ? String(f.mw) : '未登録', f.y || '未登録', f.s, f.u, '2026年12月20日']));
+    });
+    for (const ctrl of [keyword, prefSel, typeSel, capSel, sortSel]) {
       ctrl.addEventListener('input', () => { shown = 100; draw(); });
     }
     more.addEventListener('click', () => { shown += 100; draw(); });
@@ -248,7 +277,14 @@ async function renderRegions(): Promise<void> {
       const opt = el('option', '', label); opt.value = v ?? ''; sortSel.append(opt);
     }
     const filters = el('div', 'row filters');
-    filters.append(search, sortSel);
+    const csvBtn = el('button', 'button secondary', '47都道府県表をCSV保存（出典付き）'); csvBtn.type = 'button';
+    csvBtn.addEventListener('click', () => {
+      const nationalKw = data.prefectureStats.reduce((a, x) => a + x.totalKw, 0);
+      downloadCsv('japan-energy-prefecture-renewables.csv',
+        ['都道府県', '太陽光(kW)', '風力(kW)', '水力(kW)', '地熱(kW)', 'バイオマス(kW)', '合計(kW)', '全国比(%)', '導入件数', '出典', '対象期間', '取得日'],
+        data.prefectureStats.map((r) => [r.pref, String(r.solarKw), String(r.windKw), String(r.hydroKw), String(r.geoKw), String(r.biomassKw), String(r.totalKw), (r.totalKw / nationalKw * 100).toFixed(2), String(r.count), '資源エネルギー庁 情報公表用ウェブサイト A表を加工', '2026年6月末時点', '2026年12月20日']));
+    });
+    filters.append(search, sortSel, csvBtn);
     const wrap = el('div', 'table-wrap');
     const draw = () => {
       const q = search.value.trim();
@@ -260,11 +296,12 @@ async function renderRegions(): Promise<void> {
       const table = el('table', 'data-table');
       const thead = el('thead');
       const headRow = el('tr');
-      for (const h of ['都道府県', '太陽光', '風力', '水力', '地熱', 'バイオマス', '合計', '導入件数', '施設一覧']) {
+      for (const h of ['都道府県', '太陽光', '風力', '水力', '地熱', 'バイオマス', '合計', '全国比', '導入件数', '施設一覧']) {
         headRow.append(el('th', '', h));
       }
       thead.append(headRow);
       const tbody = el('tbody');
+      const nationalKw = data.prefectureStats.reduce((a, x) => a + x.totalKw, 0);
       for (const r of rows) {
         const tr = el('tr');
         const link = el('a', '', '見る');
@@ -272,11 +309,11 @@ async function renderRegions(): Promise<void> {
         const tdLink = el('td'); tdLink.append(link);
         tr.append(el('td', '', r.pref), el('td', '', manKw(r.solarKw)), el('td', '', manKw(r.windKw)),
           el('td', '', manKw(r.hydroKw)), el('td', '', manKw(r.geoKw)), el('td', '', manKw(r.biomassKw)),
-          el('td', '', manKw(r.totalKw)), el('td', '', `${fmt(r.count)}件`), tdLink);
+          el('td', '', manKw(r.totalKw)), el('td', '', `${(r.totalKw / nationalKw * 100).toFixed(1)}%`), el('td', '', `${fmt(r.count)}件`), tdLink);
         tbody.append(tr);
       }
       if (!rows.length) {
-        const tr = el('tr'); const td = el('td', '', '該当する都道府県がありません。'); td.colSpan = 9; tr.append(td); tbody.append(tr);
+        const tr = el('tr'); const td = el('td', '', '該当する都道府県がありません。'); td.colSpan = 10; tr.append(td); tbody.append(tr);
       }
       table.append(thead, tbody);
       wrap.replaceChildren(table);
@@ -321,6 +358,9 @@ async function renderTypes(): Promise<void> {
           : 'FIT・FIP導入容量：この種別は制度対象外のため集計対象に含まれません（理由は上の確認内容のとおり）'),
         el('p', 'meta', `出典：${info?.source ?? ''}／確認日：2026年12月20日／確認状態：公式情報で確認`),
         link);
+      const searchLink = el('a', 'button secondary', 'この種別の施設を検索');
+      searchLink.href = `#/search?type=${encodeURIComponent(type)}`;
+      card.append(searchLink);
       grid.append(card);
     }
     page.replaceChildren(el('h1', '', 'エネルギー種別一覧'), notice(), grid,
@@ -368,20 +408,23 @@ async function renderStats(): Promise<void> {
       if (!ind) return;
       let rows = data.records.filter((r) => r[0] === idx && (regSel.value === 'すべての地域' || regionName(r[1]) === regSel.value));
       rows = [...rows].sort((a, b) => b[2].localeCompare(a[2]) || a[1].localeCompare(b[1]));
-      summary.textContent = `該当 ${fmt(rows.length)}件（全${fmt(data.meta.recordCount)}件中）／指標：${ind.name}／単位：${ind.unit}／出典統計：${ind.stat}。公表済み実績値のみで、推計・予測は含みません。`;
+      summary.textContent = `該当 ${fmt(rows.length)}件（全${fmt(data.meta.recordCount)}件中）／指標：${ind.name}／単位：${ind.unit}／出典統計：${ind.stat}。公表済み実績値のみで、推計・予測は含みません。前年比は同じ地域の前年実績値から当サイトで計算した参考値です。`;
       const table = el('table', 'data-table');
       const thead = el('thead'); const headRow = el('tr');
-      for (const h of ['年', '地域', `値（${ind.unit}）`, '区分']) headRow.append(el('th', '', h));
+      for (const h of ['年', '地域', `値（${ind.unit}）`, '前年比', '区分']) headRow.append(el('th', '', h));
       thead.append(headRow);
       const tbody = el('tbody');
+      const byKey = new Map(data.records.filter((r) => r[0] === idx).map((r) => [`${r[1]}:${r[2]}`, r[3]]));
       for (const r of rows.slice(0, 300)) {
         const tr = el('tr');
+        const prev = byKey.get(`${r[1]}:${Number(r[2]) - 1}`);
+        const yoy = prev !== undefined && prev !== 0 ? `${r[3] >= prev ? '+' : ''}${((r[3] - prev) / Math.abs(prev) * 100).toFixed(1)}%` : '前年データなし';
         tr.append(el('td', '', r[2]), el('td', '', regionName(r[1])),
-          el('td', '', fmt(r[3])), el('td', '', r[4] ? '速報値（実績・改定あり得る）' : '実績値'));
+          el('td', '', fmt(r[3])), el('td', '', yoy), el('td', '', r[4] ? '速報値（実績・改定あり得る）' : '実績値'));
         tbody.append(tr);
       }
       if (!rows.length) {
-        const tr = el('tr'); const td = el('td', '', '該当する統計データがありません。地域を変えてお試しください。'); td.colSpan = 4; tr.append(td); tbody.append(tr);
+        const tr = el('tr'); const td = el('td', '', '該当する統計データがありません。地域を変えてお試しください。'); td.colSpan = 5; tr.append(td); tbody.append(tr);
       }
       table.append(thead, tbody);
       wrap.replaceChildren(table);
@@ -394,6 +437,67 @@ async function renderStats(): Promise<void> {
       el('p', '', `総務省統計局「統計ダッシュボード」の電気・ガス・エネルギー需給カテゴリ全${data.meta.indicatorCount}指標・${fmt(data.meta.recordCount)}件です。発電電力量（電源別）、電力需要量、最終エネルギー消費量、都市ガス販売量、一次エネルギー生産量などを全国・都道府県別に掲載しています。`),
       filters, summary, wrap,
       el('p', 'meta', '出典：総務省統計局 統計ダッシュボード（e-Stat）、2026年12月20日取得。利用条件：公共データ利用規約（PDL1.0）準拠、出典記載で利用可。公表済み実績値のみを掲載し、推計値・予測値は含みません。速報値は改定される場合があります。'));
+    root.replaceChildren(page);
+  } catch (err) { loadError(page, err); }
+}
+
+async function renderDashboard(): Promise<void> {
+  const page = el('section', '');
+  page.append(el('h1', '', '需給ダッシュボード（公式統計の最新実績）'), notice());
+  loading(page);
+  try {
+    const [stats, data] = await Promise.all([loadStats(), loadData()]);
+    const latest = (idx: number) => {
+      const rows = stats.records.filter((r) => r[0] === idx && r[1] === '00000').sort((a, b) => a[2].localeCompare(b[2]));
+      const cur = rows[rows.length - 1]; const prev = rows[rows.length - 2];
+      return cur ? { ind: stats.indicators[idx], year: cur[2], value: cur[3], yoy: prev && prev[3] !== 0 ? (cur[3] - prev[3]) / Math.abs(prev[3]) * 100 : null } : null;
+    };
+    const grid = el('div', 'card-grid');
+    for (const idx of [1, 10, 2, 3, 5, 6, 7, 4]) {
+      const r = latest(idx); if (!r?.ind) continue;
+      const card = el('article', 'card stat-card');
+      card.append(el('p', 'stat-label', `${r.ind.name}（全国・${r.year}年実績）`),
+        el('p', 'stat-value', fmt(r.value)),
+        el('p', 'stat-label', `${r.ind.unit}${r.yoy !== null ? `／前年比 ${r.yoy >= 0 ? '+' : ''}${r.yoy.toFixed(1)}%` : ''}`),
+        el('p', 'meta', `出典統計：${r.ind.stat}`));
+      grid.append(card);
+    }
+    // 2024年の電源別構成（同じ単位・同じ年の6電源のみ）
+    const mixIdx: Array<[number, string]> = [[2, '火力'], [3, '原子力'], [5, '水力'], [6, '太陽光'], [7, '風力'], [4, '地熱']];
+    const mix = mixIdx.map(([idx, label]) => {
+      const row = stats.records.find((r) => r[0] === idx && r[1] === '00000' && r[2] === '2024');
+      return { label, value: row?.[3] ?? 0 };
+    }).filter((m) => m.value > 0);
+    const mixTotal = mix.reduce((a, m) => a + m.value, 0);
+    const mixCard = el('article', 'card');
+    mixCard.append(el('h3', '', '2024年 電源別発電電力量の構成（6電源合計に対する割合）'));
+    for (const m of mix) {
+      const pct = m.value / mixTotal * 100;
+      const row = el('div', 'bar-row');
+      const bar = el('div', 'bar'); bar.style.width = `${Math.max(pct, 1)}%`;
+      const track = el('div', 'bar-track'); track.append(bar);
+      row.append(el('span', 'bar-label', m.label), track, el('span', 'bar-value', `${fmt(m.value)}百万kWh（${pct.toFixed(1)}%）`));
+      mixCard.append(row);
+    }
+    mixCard.append(el('p', 'meta', '注：同じ単位（百万kWh）・同じ年（2024年）で揃う6電源の合計に対する割合で、公式の電源構成比ではありません。バイオマス等は単位・対象年が異なるため含めていません。'));
+    const top = [...data.prefectureStats].sort((a, b) => b.totalKw - a.totalKw).slice(0, 5);
+    const nationalKw = data.prefectureStats.reduce((a, r) => a + r.totalKw, 0);
+    const topCard = el('article', 'card');
+    topCard.append(el('h3', '', 'FIT・FIP再エネ導入容量 上位5都道府県（2026年6月末時点）'));
+    for (const r of top) {
+      const pct = r.totalKw / nationalKw * 100;
+      const row = el('div', 'bar-row');
+      const bar = el('div', 'bar'); bar.style.width = `${Math.max(pct * 4, 2)}%`;
+      const track = el('div', 'bar-track'); track.append(bar);
+      row.append(el('span', 'bar-label', r.pref), track, el('span', 'bar-value', `${manKw(r.totalKw)}（全国比${pct.toFixed(1)}%）`));
+      topCard.append(row);
+    }
+    const regionsLink = el('a', 'button secondary', '47都道府県表を見る'); regionsLink.href = '#/regions';
+    topCard.append(regionsLink);
+    page.replaceChildren(el('h1', '', '需給ダッシュボード（公式統計の最新実績）'), notice(),
+      el('p', '', '公表済みの公式統計実績値だけを表示します。指標ごとに最新年・単位・出典統計が異なるため、カード同士をそのまま比較・合算しないでください。将来の需給逼迫の判断や発電量の保証には使えません。'),
+      grid, mixCard, topCard,
+      el('p', 'meta', '出典：総務省統計局 統計ダッシュボード（e-Stat、2026年12月20日取得、公共データ利用規約PDL1.0準拠）および資源エネルギー庁 情報公表用ウェブサイトA表（2026年6月末時点）を加工。前年比・割合は当サイトで実績値から計算した参考値です。'));
     root.replaceChildren(page);
   } catch (err) { loadError(page, err); }
 }
@@ -466,6 +570,7 @@ function route(): void {
   else if (path.startsWith('#/types')) void renderTypes();
   else if (path.startsWith('#/bookmarks')) renderBookmarks();
   else if (path.startsWith('#/regions')) void renderRegions();
+  else if (path.startsWith('#/dashboard')) void renderDashboard();
   else if (path.startsWith('#/stats')) void renderStats();
   else if (path.startsWith('#/sources')) renderSources();
   else if (path.startsWith('#/about')) renderAbout();
