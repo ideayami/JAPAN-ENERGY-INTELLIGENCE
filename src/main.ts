@@ -4,7 +4,7 @@ const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('#app が見つかりません');
 
 const PREFECTURES = ['北海道','青森県','岩手県','宮城県','秋田県','山形県','福島県','茨城県','栃木県','群馬県','埼玉県','千葉県','東京都','神奈川県','新潟県','富山県','石川県','福井県','山梨県','長野県','岐阜県','静岡県','愛知県','三重県','滋賀県','京都府','大阪府','兵庫県','奈良県','和歌山県','鳥取県','島根県','岡山県','広島県','山口県','徳島県','香川県','愛媛県','高知県','福岡県','佐賀県','長崎県','熊本県','大分県','宮崎県','鹿児島県','沖縄県'];
-const TYPES = ['太陽光発電','風力発電','水力発電','地熱発電','バイオマス発電','石炭火力発電','ガス火力発電','石油火力発電','火力発電','原子力発電','廃棄物発電','蓄電池設備','種別未確認'];
+const TYPES = ['太陽光発電','風力発電','水力発電','地熱発電','バイオマス発電','石炭火力発電','ガス火力発電','石油火力発電','火力発電','原子力発電','廃棄物発電','ディーゼル発電','蓄電池設備','種別未確認'];
 
 const TYPE_INFO: Record<string, { overview: string; confirmed: string; source: string; url: string }> = {
   '太陽光発電': { overview: '太陽の光エネルギーを太陽電池（半導体素子）で電気に変換する発電方法。', confirmed: '2024年度末の国内導入量は7,985万kW。天候や日照で出力が変動し、出力制御が行われる地域もある。FIT・FIP制度の対象5種の一つ。', source: '資源エネルギー庁「エネルギー動向（2026年版）」第1章第3節', url: 'https://www.enecho.meti.go.jp/about/energytrends/2026/html/s-1-3.html' },
@@ -18,6 +18,7 @@ const TYPE_INFO: Record<string, { overview: string; confirmed: string; source: s
   '火力発電': { overview: '石炭・天然ガス・石油等の燃料を燃やして発電する方式の総称。出典データで燃料種別まで登録されていない施設をこの区分にまとめている。', confirmed: '2023年度の電源構成で火力は68.6%。第7次エネルギー基本計画の2040年度見通しでは火力3〜4割程度で、安定供給に必要な容量を維持しつつ発電量を減らす方針。FIT・FIP制度の対象5種に含まれないため制度対象外。', source: '資源エネルギー庁「第7次エネルギー基本計画」解説（エネこれ）', url: 'https://www.enecho.meti.go.jp/about/special/johoteikyo/energykihonkeikaku2025_02.html' },
   '原子力発電': { overview: 'ウラン燃料の核分裂で得た熱で蒸気を作り発電する。日本で主として採用されているのは軽水炉（BWR・PWR）。', confirmed: '2024年度の発電電力量シェアは9.4%、設備利用率は32.3%。第7次エネルギー基本計画では再エネとともに最大限活用し、2040年度の電源構成で2割程度の見通し。FIT・FIP制度の対象5種に含まれないため制度対象外。', source: '資源エネルギー庁「エネルギー動向（2026年版）」第1章第3節', url: 'https://www.enecho.meti.go.jp/about/energytrends/2026/html/s-1-3.html' },
   '廃棄物発電': { overview: 'ごみ焼却施設で廃棄物の焼却熱から廃熱ボイラで蒸気を作り、蒸気タービンで発電する余熱利用の一形態。', confirmed: '令和6年度末のごみ焼却施設991施設のうち発電設備を有するのは415施設（41.9%）、総発電能力2,289MW、総発電電力量10,448GWh。資源エネルギー庁A表の5区分（太陽光・風力・水力・地熱・バイオマス）に廃棄物発電単独の区分はないため、下の導入容量には含めていない。', source: '環境省「一般廃棄物処理事業実態調査の結果（令和6年度）」', url: 'https://www.env.go.jp/content/000387426.pdf' },
+  'ディーゼル発電': { overview: 'ディーゼル機関（内燃機関）で発電機を回して発電する内燃力発電。', confirmed: '海底ケーブルで本土と連系されていない離島では電力需要規模が小さく、ディーゼル発電機等の内燃力発電が主流で、燃料の石油依存により高コスト構造となりやすいと環境省が示している。FIT・FIP制度の対象5種（太陽光・風力・水力・地熱・バイオマス）に含まれないため制度対象外。', source: '環境省「離島における再エネ自給率向上ガイド」（2023年3月作成／2026年3月更新）', url: 'https://www.env.go.jp/content/000392102.pdf' },
   '蓄電池設備': { overview: '電気を蓄えて必要なときに放電する設備で、発電設備ではない。再エネの出力変動対応や需給調整に使われる。', confirmed: '系統用・再エネ併設蓄電池の足下の導入量は64万kW（2025年12月末時点の連系済み量、再エネ併設分は含まない）。発電ではないためFIT・FIP導入容量の対象外。', source: '経済産業省「分散型エネルギーリソースに関する施策の方向性及び具体策」', url: 'https://www.meti.go.jp/shingikai/enecho/denryoku_gas/jisedai_kiban/distributed_energy_wg/pdf/003_02_00.pdf' },
   '種別未確認': { overview: '出典データ（OpenStreetMap・Wikidata）に発電種別の登録がない施設の区分。', confirmed: '施設名だけから種別を推測すると誤分類になるため、種別を特定できていない。個別施設の公式情報で確認できたものから順に正しい種別へ移す。', source: 'OpenStreetMap（ODbL）／Wikidata（CC0）取得データ', url: 'https://www.openstreetmap.org/' },
 };
@@ -47,7 +48,7 @@ async function loadData(): Promise<EnergyData> {
   }));
   const first = parts[0];
   if (!first?.meta || !first.prefectureStats) throw new Error('データ形式が不正です');
-  dataCache = { meta: first.meta, prefectureStats: first.prefectureStats, facilities: parts.flatMap((p) => p.facilities) };
+  dataCache = { meta: first.meta, prefectureStats: first.prefectureStats, facilities: parts.flatMap((p) => p.facilities).map((f) => f.t === 'biofuel' ? { ...f, t: 'バイオマス発電' } : f) };
   return dataCache;
 }
 
@@ -231,10 +232,19 @@ async function renderSearch(params: URLSearchParams): Promise<void> {
         const card = el('article', 'card');
         const link = el('a', 'button secondary', '出典ページを開く');
         link.href = f.u; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        const bmBtn = el('button', 'button secondary', 'ブックマークに追加'); bmBtn.type = 'button';
+        bmBtn.addEventListener('click', () => {
+          const items = loadBookmarks();
+          if (items.some((x) => x.title === f.n)) { bmBtn.textContent = '追加済みです'; return; }
+          const type = TYPES.find((t) => f.t.includes(t)) ?? '種別未確認';
+          items.unshift({ title: f.n, type, note: `${f.p}／出典：${f.s} ${f.u}` });
+          localStorage.setItem('japan-energy-intelligence:bookmarks', JSON.stringify(items));
+          bmBtn.textContent = '追加しました';
+        });
         card.append(el('h3', '', f.n),
           el('p', '', `${f.p === '未確認' ? '都道府県判定不可' : f.p}／${f.t}`),
           el('p', 'meta', `事業者：${f.o || '未登録（出典データに記載なし）'}／設備容量：${f.mw !== null ? `${fmt(f.mw)} MW` : '未登録'}／開始年：${f.y || '未登録'}`),
-          el('p', 'meta', `出典：${f.s}（2026年12月20日取得。出典データに稼働状況の項目がないため稼働中かどうかは表示しません）`), link);
+          el('p', 'meta', `出典：${f.s}（2026年12月20日取得。出典データに稼働状況の項目がないため稼働中かどうかは表示しません）`), link, bmBtn);
         list.append(card);
       }
       if (!rows.length) list.append(el('p', '', '該当する発電施設がありません。条件を変えてお試しください。'));
@@ -358,7 +368,7 @@ async function renderTypes(): Promise<void> {
         el('p', 'meta', fitByType[type] !== undefined
           ? `FIT・FIP導入容量 全国：${manKw(fitByType[type])}（2026年6月末時点、資源エネルギー庁A表）`
           : 'FIT・FIP導入容量：この種別は制度対象外のため集計対象に含まれません（理由は上の確認内容のとおり）'),
-        el('p', 'meta', `出典：${info?.source ?? ''}／確認日：2026年12月20日／確認状態：公式情報で確認`),
+        el('p', 'meta', `出典：${info?.source ?? ''}／確認日：${type === 'ディーゼル発電' ? '2026年12月22日' : '2026年12月20日'}／確認状態：公式情報で確認`),
         link);
       const searchLink = el('a', 'button secondary', 'この種別の施設を検索');
       searchLink.href = `#/search?type=${encodeURIComponent(type)}`;
@@ -403,7 +413,25 @@ async function renderStats(): Promise<void> {
     }
     regSel.value = '全国';
     const filters = el('div', 'row filters');
-    filters.append(indSel, regSel);
+    const csvBtn = el('button', 'button secondary', '表示中の指標をCSV保存（出典付き）'); csvBtn.type = 'button';
+    csvBtn.addEventListener('click', () => {
+      const idx = Number(indSel.value);
+      const ind = data.indicators[idx];
+      if (!ind) return;
+      const rows = data.records.filter((r) => r[0] === idx && (regSel.value === 'すべての地域' || regionName(r[1]) === regSel.value))
+        .sort((a, b) => a[2].localeCompare(b[2]) || a[1].localeCompare(b[1]));
+      const byKey = new Map(data.records.filter((r) => r[0] === idx).map((r) => [`${r[1]}:${r[2]}`, r[3]]));
+      downloadCsv('japan-energy-official-stats.csv',
+        ['指標', 'カテゴリ', '年', '地域', `値(${ind.unit})`, '前年比(%)', '区分', '出典統計', '出典', '取得日', '利用条件'],
+        rows.map((r) => {
+          const prev = byKey.get(`${r[1]}:${Number(r[2]) - 1}`);
+          const yoy = prev !== undefined && prev !== 0 ? ((r[3] - prev) / Math.abs(prev) * 100).toFixed(2) : '前年データなし';
+          return [ind.name, ind.cat, r[2], regionName(r[1]), String(r[3]), yoy,
+            r[4] ? '速報値（実績・改定あり得る）' : '実績値', ind.stat,
+            '総務省統計局 統計ダッシュボード（e-Stat）', '2026年12月21日', '公共データ利用規約（PDL1.0）準拠'];
+        }));
+    });
+    filters.append(indSel, regSel, csvBtn);
     const summary = el('p', 'meta');
     const wrap = el('div', 'table-wrap');
     const draw = () => {
@@ -466,6 +494,28 @@ async function renderDashboard(): Promise<void> {
         el('p', 'meta', `出典統計：${r.ind.stat}`));
       grid.append(card);
     }
+    // 全国の発電電力量・電力需要量の直近10年実績推移（同じ単位だが定義が異なるため別カード）
+    const trendCards: HTMLElement[] = [];
+    for (const idx of [1, 10]) {
+      const ind = stats.indicators[idx];
+      if (!ind) continue;
+      const rows = stats.records.filter((r) => r[0] === idx && r[1] === '00000')
+        .sort((a, b) => a[2].localeCompare(b[2])).slice(-10);
+      if (!rows.length) continue;
+      const max = Math.max(...rows.map((r) => r[3]));
+      const card = el('article', 'card');
+      card.append(el('h3', '', `${ind.name}（全国）直近${rows.length}年の実績推移`));
+      for (const r of rows) {
+        const row = el('div', 'bar-row');
+        const bar = el('div', 'bar'); bar.style.width = `${Math.max(r[3] / max * 100, 1)}%`;
+        const track = el('div', 'bar-track'); track.append(bar);
+        row.append(el('span', 'bar-label', `${r[2]}年`), track,
+          el('span', 'bar-value', `${fmt(r[3])}${ind.unit}${r[4] ? '（速報値）' : ''}`));
+        card.append(row);
+      }
+      card.append(el('p', 'meta', `出典統計：${ind.stat}。公表済み実績値のみで、予測ではありません。発電電力量と電力需要量は定義・対象が異なるため、差し引きで需給の過不足を判断しないでください。`));
+      trendCards.push(card);
+    }
     // 2024年の電源別構成（同じ単位・同じ年の6電源のみ）
     const mixIdx: Array<[number, string]> = [[2, '火力'], [3, '原子力'], [5, '水力'], [6, '太陽光'], [7, '風力'], [4, '地熱']];
     const mix = mixIdx.map(([idx, label]) => {
@@ -500,7 +550,7 @@ async function renderDashboard(): Promise<void> {
     topCard.append(regionsLink);
     page.replaceChildren(el('h1', '', '需給ダッシュボード（公式統計の最新実績）'), notice(),
       el('p', '', '公表済みの公式統計実績値だけを表示します。指標ごとに最新年・単位・出典統計が異なるため、カード同士をそのまま比較・合算しないでください。将来の需給逼迫の判断や発電量の保証には使えません。'),
-      grid, mixCard, topCard,
+      grid, ...trendCards, mixCard, topCard,
       el('p', 'meta', '出典：総務省統計局 統計ダッシュボード（e-Stat、2026年12月21日再取得、公共データ利用規約PDL1.0準拠）および資源エネルギー庁 情報公表用ウェブサイトA表（2026年6月末時点）を加工。前年比・割合は当サイトで実績値から計算した参考値です。'));
     root.replaceChildren(page);
   } catch (err) { loadError(page, err); }
